@@ -1,0 +1,36 @@
+# Enactus Frankfurt Sponsoring-Akquise – Solo-Version
+
+Persönliches Werkzeug für die Sponsoring-Akquise, das direkt in Claude Code läuft. Kein API-Schlüssel, keine Datenbank, kein Hosting nötig: nur Claude Code, angemeldet mit deinem Konto (Pro oder Max).
+
+## Loslegen (5 Minuten)
+
+1. Entpacke diesen Ordner an einem beliebigen Ort auf deinem Computer.
+2. Fülle die `TODO`s in `kontext/enactus.md` aus und prüfe `kontext/pakete.md`. Je besser dieser Kontext, desto besser die Anschreiben.
+3. Öffne den Ordner in Claude Code (Desktop-App, Tab „Code“, oder `claude` im Terminal innerhalb des Ordners).
+4. Stelle sicher, dass auf deinem System **keine** Variable `ANTHROPIC_API_KEY` gesetzt ist; sonst nutzt Claude Code die (kostenpflichtige) API statt deines Abos.
+
+## Im Alltag
+
+```
+/neues-unternehmen Deutsche Börse
+/entwurf deutsche-boerse linkedin Silber
+/eintragen deutsche-boerse LinkedIn-Einladung an die Leiterin Employer Branding geschickt
+/heute
+/pipeline
+```
+
+Du kannst auch einfach chatten: „Welche Beratungsunternehmen habe ich noch nicht kontaktiert?“, „Vergleiche den Aufhänger der Deutschen Bank mit dem der Commerzbank.“
+
+## Tipps
+
+- Nutze Git im Ordner (`git init`), um die komplette Historie zu haben und Fehler rückgängig machen zu können.
+- Starte mit 15–20 Unternehmen und schau, welche Aufhänger und Kanäle Antworten bringen, bevor du skalierst.
+- Die Dateien in `unternehmen/` sind normales Markdown: Du kannst sie in jedem Editor öffnen und bearbeiten, auch auf dem Tablet.
+
+## Später zur Team-Version ausbauen
+
+Die Frontmatter-Felder jedes Unternehmens entsprechen den Tabellen in `zukunft/schema.sql` (Supabase). Wenn es so weit ist:
+
+1. Lass Claude Code aus `zukunft/schema.sql` die gemeinsame Web-App bauen (Next.js + Supabase, Login nur per Einladung).
+2. Lass dir ein Skript schreiben, das alle Dateien aus `unternehmen/` in die Datenbank importiert (Zuordnung der Felder siehe Kommentare in `zukunft/schema.sql`).
+3. Für alle ohne Claude Code bekommt die App einen Button „Prompt kopieren“, der die Anfrage zum Einfügen in Claude im Browser zusammenstellt.
