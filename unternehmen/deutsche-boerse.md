@@ -44,6 +44,6 @@ Fit 4 / Silber: starke Recruiting- und ESG-Signale in Frankfurt; Case Challenge 
 
 ## Verlauf
 
-<!-- JJJJ-MM-TT · Kanal · was passiert ist · Ergebnis -->
+<!-- - JJJJ-MM-TT · Kanal · was passiert ist · Ergebnis -->
 
 ## Entwürfe

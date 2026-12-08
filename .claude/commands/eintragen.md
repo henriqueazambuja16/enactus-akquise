@@ -6,7 +6,7 @@ argument-hint: <Unternehmen> <was passiert ist>
 Eintrag: $ARGUMENTS
 
 1. Finde die Datei des Unternehmens in `unternehmen/`. Wenn es mehrere Kandidaten gibt, frag nach, welcher gemeint ist.
-2. Füge unter `## Verlauf` eine Zeile hinzu: `JJJJ-MM-TT · Kanal · was passiert ist · Ergebnis` (heutiges Datum, außer ich nenne ein anderes).
+2. Füge unter `## Verlauf` eine Zeile hinzu: `- JJJJ-MM-TT · Kanal · was passiert ist · Ergebnis` (als Listenpunkt) (heutiges Datum, außer ich nenne ein anderes).
 3. Aktualisiere `phase`, wenn das Ereignis einen Fortschritt bedeutet (z. B. E-Mail geschickt → `kontaktiert`; Antwort erhalten → `geantwortet`; Call vereinbart → `termin`; Angebot geschickt → `angebot`). Phasen gehen nie zurück, außer zu `verloren`.
 4. Bei Abschluss: `phase: gewonnen`, `abgeschlossener_betrag` und das endgültige `paket` ausfüllen, und daran erinnern, dass der Impact-Report die Verlängerung sichert.
 5. Bei Verlust: `phase: verloren` und nach dem Grund fragen, um `verlustgrund` auszufüllen.

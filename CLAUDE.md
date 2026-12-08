@@ -11,6 +11,7 @@ Dieser Ordner ist Henriques Werkzeug für die Sponsoring-Akquise von Enactus Fra
 - `unternehmen/<slug>.md` – eine Datei pro Unternehmen, im Format von `unternehmen/_vorlage.md`.
 - `pipeline.md` – Übersicht, erzeugt von `/pipeline`. Nicht von Hand bearbeiten.
 - `zukunft/schema.sql` – Datenbank für die spätere Team-Version. Jetzt nicht verwenden.
+- `app/` – lokales Frontend (`npm start`, http://localhost:4173). Es liest und schreibt dieselben Dateien; deshalb muss das Format unten exakt eingehalten werden.
 
 ## Befehle
 
@@ -27,7 +28,8 @@ Dieser Ordner ist Henriques Werkzeug für die Sponsoring-Akquise von Enactus Fra
 - Datumsangaben immer als `JJJJ-MM-TT`. Beträge in Euro, nur Zahlen.
 - Erlaubte Phasen, in dieser Reihenfolge: `identifiziert`, `recherchiert`, `kontaktiert`, `geantwortet`, `termin`, `angebot`, `gewonnen`, `verloren`.
 - Jede Änderung aktualisiert `aktualisiert_am`.
-- Der Verlauf wächst nur: Zeilen unter `## Verlauf` niemals löschen.
+- Der Verlauf wächst nur: Zeilen unter `## Verlauf` niemals löschen. Jede Zeile ist ein Listenpunkt: `- JJJJ-MM-TT · Kanal · was passiert ist · Ergebnis`.
+- Entwürfe unter `## Entwürfe` beginnen jeweils mit `### JJJJ-MM-TT · Kanal · Paket`.
 
 ## Regeln
 

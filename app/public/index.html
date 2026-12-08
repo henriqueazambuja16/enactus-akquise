@@ -1,0 +1,47 @@
+<!DOCTYPE html>
+<html lang="de">
+<head>
+  <meta charset="utf-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1">
+  <title>Enactus Akquise</title>
+  <link rel="stylesheet" href="/style.css">
+</head>
+<body>
+  <header class="topbar">
+    <div class="brand">
+      <span class="logo" aria-hidden="true"></span>
+      <div>
+        <h1>Enactus Akquise</h1>
+        <p class="sub">Sponsoring-Pipeline · Frankfurt</p>
+      </div>
+    </div>
+    <nav class="tabs" role="tablist">
+      <button role="tab" data-view="pipeline" aria-selected="true">Pipeline</button>
+      <button role="tab" data-view="heute" aria-selected="false">Heute <span class="count" id="heute-count" hidden></span></button>
+      <button role="tab" data-view="liste" aria-selected="false">Liste</button>
+    </nav>
+    <div class="actions">
+      <input type="search" id="suche" placeholder="Suchen…" aria-label="Unternehmen suchen">
+      <button class="primary" id="neu-btn">+ Unternehmen</button>
+    </div>
+  </header>
+
+  <section class="kpis" id="kpis" aria-label="Kennzahlen"></section>
+
+  <main>
+    <section id="view-pipeline" class="view board" aria-label="Pipeline"></section>
+    <section id="view-heute" class="view" hidden></section>
+    <section id="view-liste" class="view" hidden></section>
+  </main>
+
+  <aside id="drawer" class="drawer" hidden aria-label="Unternehmensdetails">
+    <div class="drawer-inner" id="drawer-inner"></div>
+  </aside>
+  <div id="scrim" class="scrim" hidden></div>
+
+  <dialog id="dialog"></dialog>
+  <div id="toast" class="toast" role="status" aria-live="polite" hidden></div>
+
+  <script src="/app.js"></script>
+</body>
+</html>

@@ -37,6 +37,6 @@ Warum genau *dieses* Unternehmen Ja sagen würde, in 1 bis 3 Sätzen.
 
 ## Verlauf
 
-<!-- JJJJ-MM-TT · Kanal · was passiert ist · Ergebnis -->
+<!-- - JJJJ-MM-TT · Kanal · was passiert ist · Ergebnis -->
 
 ## Entwürfe

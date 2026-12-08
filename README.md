@@ -9,6 +9,24 @@ Persönliches Werkzeug für die Sponsoring-Akquise, das direkt in Claude Code l�
 3. Öffne den Ordner in Claude Code (Desktop-App, Tab „Code“, oder `claude` im Terminal innerhalb des Ordners).
 4. Stelle sicher, dass auf deinem System **keine** Variable `ANTHROPIC_API_KEY` gesetzt ist; sonst nutzt Claude Code die (kostenpflichtige) API statt deines Abos.
 
+## Frontend (Pipeline im Browser)
+
+Eine lokale Oberfläche, die direkt die Dateien in `unternehmen/` liest und schreibt – ohne Datenbank, ohne Login, ohne Installation von Paketen. Du brauchst nur [Node.js](https://nodejs.org) (ab Version 18).
+
+```
+npm start
+```
+
+Dann im Browser **http://localhost:4173** öffnen. (Alternativ `node app/server.js`; beenden mit Strg+C.)
+
+- **Pipeline:** Kanban-Spalten pro Phase; Karten per Drag & Drop verschieben.
+- **Heute:** fällige und überfällige Follow-ups, Unternehmen ohne nächsten Schritt, die nächsten 7 Tage.
+- **Liste:** sortierbare Tabelle aller Unternehmen.
+- **Detailansicht:** Phase, Paket, Beträge, nächster Schritt und Kontakt bearbeiten; Verlauf eintragen; Entwürfe mit einem Klick kopieren.
+- **Mit Claude Code:** Die Buttons kopieren fertige Befehle (`/entwurf …`, `/neues-unternehmen …`) zum Einfügen in Claude Code. Sobald Claude eine Datei ändert, aktualisiert sich die Seite von selbst.
+
+Recherche und Anschreiben macht weiterhin Claude Code; das Frontend ist zum Überblicken und schnellen Pflegen da. Der Server ist nur auf deinem eigenen Rechner erreichbar (localhost).
+
 ## Im Alltag
 
 ```
