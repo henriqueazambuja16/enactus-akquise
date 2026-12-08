@@ -1,0 +1,13 @@
+{
+  "name": "Enactus Akquise",
+  "image": "mcr.microsoft.com/devcontainers/javascript-node:22",
+  "forwardPorts": [4173],
+  "portsAttributes": {
+    "4173": { "label": "Enactus Akquise (Frontend)", "onAutoForward": "openBrowser" }
+  },
+  "postCreateCommand": "npm install -g @anthropic-ai/claude-code",
+  "postAttachCommand": "npm start",
+  "customizations": {
+    "codespaces": { "openFiles": ["README.md"] }
+  }
+}

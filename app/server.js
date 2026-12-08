@@ -270,9 +270,11 @@ function leseBody(req) {
 }
 
 function erlaubterHost(req) {
-  // Schutz vor DNS-Rebinding: nur Aufrufe über localhost zulassen.
-  const host = String(req.headers.host || '').replace(/:\d+$/, '');
-  return host === 'localhost' || host === '127.0.0.1' || host === '[::1]';
+  // Schutz vor DNS-Rebinding: nur Aufrufe über localhost zulassen –
+  // plus die private Port-Weiterleitung von GitHub Codespaces (für Tablet/Browser).
+  const host = String(req.headers.host || '').replace(/:\d+$/, '').toLowerCase();
+  if (host === 'localhost' || host === '127.0.0.1' || host === '[::1]') return true;
+  return Boolean(process.env.CODESPACES) && host.endsWith('.app.github.dev');
 }
 
 function vonEigenerSeite(req) {

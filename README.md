@@ -27,6 +27,18 @@ Dann im Browser **http://localhost:4173** öffnen. (Alternativ `node app/server.
 
 Recherche und Anschreiben macht weiterhin Claude Code; das Frontend ist zum Überblicken und schnellen Pflegen da. Der Server ist nur auf deinem eigenen Rechner erreichbar (localhost).
 
+### Auf dem Tablet (GitHub Codespaces)
+
+Auf Android/iPad lässt sich Node.js nicht installieren. Stattdessen läuft alles in einem Codespace im Browser:
+
+1. Repository auf github.com öffnen → **Code** → Tab **Codespaces** → **Create codespace on main**.
+2. Warten, bis der Codespace startet (beim ersten Mal 1–2 Minuten). Das Frontend startet automatisch; den Link findest du unten im Tab **Ports** (Port 4173, Globus-Symbol).
+3. Claude Code im Terminal des Codespace starten: `claude` (einmalig mit deinem Claude-Konto anmelden).
+4. Änderungen sichern: im Terminal `git add -A && git commit -m "Update" && git push`.
+5. Codespace danach stoppen (github.com/codespaces → … → **Stop**), damit das kostenlose Kontingent reicht.
+
+Der weitergeleitete Port ist standardmäßig privat: Nur du kommst mit deinem GitHub-Login hinein.
+
 ## Im Alltag
 
 ```
