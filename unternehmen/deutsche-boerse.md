@@ -7,7 +7,7 @@ stadt: Frankfurt am Main
 csr_programm: true
 stellt_studierende_ein: true
 fit: 4                  # 1 bis 5
-phase: recherchiert
+phase: kontaktiert
 paket: Silber
 erwarteter_betrag: 1500
 abgeschlossener_betrag: 
