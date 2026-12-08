@@ -15,11 +15,20 @@ const PUBLIC = path.join(__dirname, 'public');
 const HOST = '127.0.0.1';
 const PORT = Number(process.env.PORT) || 4173;
 
-const PHASEN = ['identifiziert', 'recherchiert', 'kontaktiert', 'geantwortet', 'termin', 'angebot', 'gewonnen', 'verloren'];
+const PHASEN = ['neu', 'kontaktiert', 'im_gespraech', 'angebot', 'gewonnen', 'verloren'];
+const AKTIVE_PHASEN = PHASEN.slice(0, 4);
+
+// Reihenfolge der Felder wie in unternehmen/_vorlage.md (fehlende Felder werden an der richtigen Stelle ergänzt).
+const REIHENFOLGE = [
+  'name', 'website', 'branche', 'groesse', 'stadt', 'csr_programm', 'stellt_studierende_ein', 'fit', 'phase',
+  'phase_vor_verlust', 'paket', 'erwarteter_betrag', 'abgeschlossener_betrag', 'kontakt_name', 'kontakt_position',
+  'kontakt_email', 'kontakt_linkedin', 'kontakt_quelle', 'naechster_schritt', 'datum_naechster_schritt',
+  'verlustgrund', 'erstellt_am', 'aktualisiert_am',
+];
 
 // Felder, die das Frontend ändern darf (alle anderen nur über Claude Code / Editor).
 const EDITIERBAR = new Set([
-  'phase', 'paket', 'fit', 'erwarteter_betrag', 'abgeschlossener_betrag',
+  'phase', 'phase_vor_verlust', 'paket', 'fit', 'erwarteter_betrag', 'abgeschlossener_betrag',
   'naechster_schritt', 'datum_naechster_schritt', 'verlustgrund',
   'kontakt_name', 'kontakt_position', 'kontakt_email', 'kontakt_linkedin', 'kontakt_quelle',
 ]);
@@ -99,7 +108,16 @@ function setzeFelder(kopf, aenderungen) {
     vorne = vorne.length < breite ? vorne.padEnd(breite) : vorne + ' ';
     return vorne + kommentar;
   });
-  for (const [k, v] of offen) zeilen.push(`${k}: ${yamlWert(v)}`);
+  for (const [k, v] of offen) {
+    // Fehlendes Feld hinter dem nächsten vorhandenen Vorgänger laut Vorlage einfügen, sonst ans Ende.
+    const zeile = `${k}: ${yamlWert(v)}`;
+    const pos = REIHENFOLGE.indexOf(k);
+    let ziel = -1;
+    for (let i = pos - 1; i >= 0 && ziel === -1; i--) {
+      ziel = zeilen.findIndex((z) => z.startsWith(`${REIHENFOLGE[i]}:`));
+    }
+    if (pos > 0 && ziel !== -1) zeilen.splice(ziel + 1, 0, zeile); else zeilen.push(zeile);
+  }
   return zeilen.join('\n');
 }
 
@@ -143,7 +161,7 @@ function liste() {
       const slug = f.slice(0, -3);
       try {
         const u = lies(slug);
-        return { slug, felder: u.felder, version: u.version, fehlerhaft: u.kopf === null };
+        return { slug, felder: u.felder, version: u.version, fehlerhaft: u.kopf === null, recherchiert: hatRecherche(u.body) };
       } catch {
         return null;
       }
@@ -171,6 +189,7 @@ function validiere(aenderungen) {
     if (!EDITIERBAR.has(k)) throw fehler(400, `Feld nicht editierbar: ${k}`);
     const v = String(v0 ?? '').trim();
     if (k === 'phase' && !PHASEN.includes(v)) throw fehler(400, 'Ungültige Phase');
+    if (k === 'phase_vor_verlust' && v !== '' && !AKTIVE_PHASEN.includes(v)) throw fehler(400, 'Ungültige Phase vor Verlust');
     if (k === 'fit' && v !== '' && !/^[1-5]$/.test(v)) throw fehler(400, 'Fit muss 1 bis 5 sein');
     if ((k === 'erwarteter_betrag' || k === 'abgeschlossener_betrag') && v !== '' && !/^\d+(\.\d+)?$/.test(v)) {
       throw fehler(400, 'Beträge nur als Zahl (Euro)');
@@ -181,11 +200,37 @@ function validiere(aenderungen) {
   return sauber;
 }
 
+// Beim Wechsel nach „verloren“ merken, aus welcher Phase (für die Antwortquote);
+// beim Zurückholen aus „verloren“ wieder leeren.
+function phasenLogik(alt, sauber) {
+  if (!('phase' in sauber) || sauber.phase === alt) return;
+  if (sauber.phase === 'verloren') {
+    if (!sauber.phase_vor_verlust && AKTIVE_PHASEN.includes(alt)) sauber.phase_vor_verlust = alt;
+  } else if (alt === 'verloren') {
+    sauber.phase_vor_verlust = '';
+  }
+}
+
+// „Recherche gespeichert“: Abschnitt „## Recherche“ enthält eine Quelle oder einen ausgefüllten Punkt.
+function hatRecherche(body) {
+  const m = String(body).match(/^##\s+Recherche\s*$([\s\S]*?)(?=^##\s|(?![\s\S]))/m);
+  if (!m) return false;
+  const text = m[1].replace(/<!--[\s\S]*?-->/g, '');
+  if (/https?:\/\//.test(text)) return true;
+  return text.split('\n').some((l) => {
+    const t = l.replace(/^\s*[-*]\s*/, '').trim();
+    if (!t) return false;
+    const i = t.indexOf(':');
+    return i === -1 ? true : t.slice(i + 1).trim() !== '';
+  });
+}
+
 function aktualisiere(slug, aenderungen, version) {
   const u = lies(slug);
   if (u.kopf === null) throw fehler(422, 'Datei hat kein gültiges Frontmatter');
   pruefeVersion(u, version);
   const sauber = validiere(aenderungen);
+  phasenLogik(u.felder.phase, sauber);
   sauber.aktualisiert_am = heute();
   u.kopf = setzeFelder(u.kopf, sauber);
   schreibe(slug, u);
@@ -223,6 +268,7 @@ function verlaufHinzufuegen(slug, eintrag, version) {
   if (!u.body.endsWith('\n')) u.body += '\n';
 
   const aenderungen = eintrag.aenderungen ? validiere(eintrag.aenderungen) : {};
+  phasenLogik(u.felder.phase, aenderungen);
   aenderungen.aktualisiert_am = heute();
   u.kopf = setzeFelder(u.kopf, aenderungen);
   schreibe(slug, u);

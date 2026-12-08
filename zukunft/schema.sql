@@ -13,16 +13,16 @@
 --   ## Verlauf                                  → interactions
 --   ## Entwürfe                                 → drafts
 --
--- Phasen: identifiziert→identified, recherchiert→researched, kontaktiert→contacted,
---         geantwortet→replied, termin→meeting, angebot→proposal, gewonnen→won, verloren→lost
+-- Phasen: neu→new, kontaktiert→contacted, im_gespraech→in_talks, angebot→proposal,
+--         gewonnen→won, verloren→lost; phase_vor_verlust→opportunities.stage_before_lost
+-- „recherchiert“ ist keine Phase: companies.researched_at ist gesetzt, wenn eine Recherche vorliegt.
 -- Kontaktquelle: empfehlung→referral, linkedin→linkedin, website→website, event→event,
 --                alumni→alumni, professor→professor, sonstiges→other
 -- Werte true/false/unbekannt → true/false/null
 
 -- ========== Typen ==========
 create type opportunity_stage as enum (
-  'identified', 'researched', 'contacted', 'replied',
-  'meeting', 'proposal', 'won', 'lost'
+  'new', 'contacted', 'in_talks', 'proposal', 'won', 'lost'
 );
 
 create type contact_source as enum (
@@ -94,12 +94,13 @@ create table opportunities (
   contact_id uuid references contacts(id) on delete set null,
   package_id uuid references packages(id) on delete set null,
   owner_id uuid references profiles(id),
-  stage opportunity_stage not null default 'identified',
+  stage opportunity_stage not null default 'new',
   amount_expected_eur numeric(10,2),
   amount_closed_eur numeric(10,2),
   next_step text,
   next_step_date date,
   lost_reason text,
+  stage_before_lost opportunity_stage,  -- Phase vor „lost“ (für die Antwortquote)
   closed_at timestamptz,
   semester text,                       -- z. B. 'SoSe 2027'
   created_at timestamptz default now(),

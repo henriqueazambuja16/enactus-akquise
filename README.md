@@ -19,9 +19,9 @@ npm start
 
 Dann im Browser **http://localhost:4173** öffnen. (Alternativ `node app/server.js`; beenden mit Strg+C.)
 
-- **Pipeline:** Kanban-Spalten pro Phase; Karten per Drag & Drop verschieben.
+- **Pipeline:** vier aktive Spalten (Neu, Kontaktiert, Im Gespräch, Angebot); Karten per Drag & Drop verschieben. Gewonnene und verlorene Unternehmen liegen im zugeklappten Bereich „Abgeschlossen“ – Karten auf „Gewonnen“ oder „Verloren“ ziehen, um sie abzuschließen. Das Abzeichen „recherchiert“ zeigt, dass eine Recherche mit Quellen gespeichert ist.
 - **Heute:** fällige und überfällige Follow-ups, Unternehmen ohne nächsten Schritt, die nächsten 7 Tage.
-- **Liste:** sortierbare Tabelle aller Unternehmen.
+- **Liste:** sortierbare Tabelle mit Filter (Aktiv, Abgeschlossen, Gewonnen, Verloren, Alle).
 - **Detailansicht:** Phase, Paket, Beträge, nächster Schritt und Kontakt bearbeiten; Verlauf eintragen; Entwürfe mit einem Klick kopieren.
 - **Mit Claude Code:** Die Buttons kopieren fertige Befehle (`/entwurf …`, `/neues-unternehmen …`) zum Einfügen in Claude Code. Sobald Claude eine Datei ändert, aktualisiert sich die Seite von selbst.
 

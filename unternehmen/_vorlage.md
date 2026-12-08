@@ -7,7 +7,8 @@ stadt: Frankfurt am Main
 csr_programm:           # true | false | unbekannt
 stellt_studierende_ein: # true | false | unbekannt
 fit: 3                  # 1 bis 5
-phase: identifiziert    # identifiziert | recherchiert | kontaktiert | geantwortet | termin | angebot | gewonnen | verloren
+phase: neu              # neu | kontaktiert | im_gespraech | angebot | gewonnen | verloren
+phase_vor_verlust:      # nur bei verloren: neu | kontaktiert | im_gespraech | angebot
 paket:                  # Bronze | Silber | Gold | nicht-finanziell
 erwarteter_betrag: 
 abgeschlossener_betrag: 

@@ -26,7 +26,10 @@ Dieser Ordner ist Henriques Werkzeug für die Sponsoring-Akquise von Enactus Fra
 - Dateiname (Slug): Name in Kleinbuchstaben, ohne Umlaute/Akzente (ä→ae, ö→oe, ü→ue, ß→ss), mit Bindestrichen (`deutsche-boerse.md`).
 - Das YAML-Frontmatter ist die verbindliche Quelle für Phase, Daten und Beträge. Behalte genau die Felder aus `_vorlage.md` bei, denn sie werden in der Team-Version zu Datenbankspalten.
 - Datumsangaben immer als `JJJJ-MM-TT`. Beträge in Euro, nur Zahlen.
-- Erlaubte Phasen, in dieser Reihenfolge: `identifiziert`, `recherchiert`, `kontaktiert`, `geantwortet`, `termin`, `angebot`, `gewonnen`, `verloren`.
+- Phasen: vier aktive, in dieser Reihenfolge – `neu` (identifiziert, ggf. schon recherchiert), `kontaktiert` (erste Ansprache raus, noch keine Antwort), `im_gespraech` (Antwort erhalten, Call oder Treffen), `angebot` (Angebot/Paket geschickt) – und zwei Endphasen: `gewonnen`, `verloren`.
+- Ob ein Unternehmen recherchiert ist, ist keine Phase: Es ergibt sich aus dem Abschnitt `## Recherche` (mit Quellen).
+- Beim Wechsel nach `verloren` immer `phase_vor_verlust` auf die Phase davor setzen (`neu`, `kontaktiert`, `im_gespraech` oder `angebot`); sie wird für die Antwortquote gebraucht. Wird ein Unternehmen aus `verloren` zurückgeholt, `phase_vor_verlust` leeren.
+- Antwortquote = (`im_gespraech` + `angebot` + `gewonnen` + `verloren` mit `phase_vor_verlust` `im_gespraech`/`angebot`) ÷ (alle diese + `kontaktiert` + `verloren` mit `phase_vor_verlust` `kontaktiert`).
 - Jede Änderung aktualisiert `aktualisiert_am`.
 - Der Verlauf wächst nur: Zeilen unter `## Verlauf` niemals löschen. Jede Zeile ist ein Listenpunkt: `- JJJJ-MM-TT · Kanal · was passiert ist · Ergebnis`.
 - Entwürfe unter `## Entwürfe` beginnen jeweils mit `### JJJJ-MM-TT · Kanal · Paket`.

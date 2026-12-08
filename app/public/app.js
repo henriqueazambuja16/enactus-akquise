@@ -1,12 +1,16 @@
 'use strict';
 
 // ---------- Konstanten ----------
-const PHASEN = ['identifiziert', 'recherchiert', 'kontaktiert', 'geantwortet', 'termin', 'angebot', 'gewonnen', 'verloren'];
+const PHASEN = ['neu', 'kontaktiert', 'im_gespraech', 'angebot', 'gewonnen', 'verloren'];
+const AKTIVE = PHASEN.slice(0, 4);
+const FINAL = ['gewonnen', 'verloren'];
 const PHASE_LABEL = {
-  identifiziert: 'Identifiziert', recherchiert: 'Recherchiert', kontaktiert: 'Kontaktiert', geantwortet: 'Geantwortet',
-  termin: 'Termin', angebot: 'Angebot', gewonnen: 'Gewonnen', verloren: 'Verloren',
+  neu: 'Neu', kontaktiert: 'Kontaktiert', im_gespraech: 'Im Gespräch', angebot: 'Angebot', gewonnen: 'Gewonnen', verloren: 'Verloren',
 };
-const OFFEN = ['kontaktiert', 'geantwortet', 'termin', 'angebot'];
+// Alte Phasennamen (vor der Umstellung auf 6 Phasen) nur für die Anzeige zuordnen.
+const ALTE_PHASEN = { identifiziert: 'neu', recherchiert: 'neu', geantwortet: 'im_gespraech', termin: 'im_gespraech' };
+const OFFEN = ['kontaktiert', 'im_gespraech', 'angebot'];
+const LISTE_FILTER = { aktiv: 'Aktiv', abgeschlossen: 'Abgeschlossen', gewonnen: 'Gewonnen', verloren: 'Verloren', alle: 'Alle' };
 const PAKETE = ['', 'Bronze', 'Silber', 'Gold', 'nicht-finanziell'];
 const QUELLEN = ['', 'empfehlung', 'linkedin', 'website', 'event', 'alumni', 'professor', 'sonstiges'];
 const KANAELE = ['LinkedIn', 'E-Mail', 'Telefon', 'Treffen', 'Event', 'Kontaktformular', 'Sonstiges'];
@@ -20,6 +24,8 @@ const state = {
   dirty: false,       // ungespeicherte Änderungen im Formular
   extern: false,      // Datei wurde von außen geändert, während dirty
   sort: { key: 'name', dir: 1 },
+  listeFilter: 'aktiv',
+  finalsOffen: false, // Bereich „Abgeschlossen“ im Board aufgeklappt
 };
 
 // ---------- Hilfen ----------
@@ -29,7 +35,7 @@ const eur = (v) => (v === '' || v == null || isNaN(Number(v)) ? '' : Number(v).t
 const num = (v) => (v === '' || v == null || isNaN(Number(v)) ? 0 : Number(v));
 const datumDE = (d) => (/^\d{4}-\d{2}-\d{2}$/.test(d || '') ? `${d.slice(8, 10)}.${d.slice(5, 7)}.${d.slice(0, 4)}` : '');
 function tageDiff(a, b) { return Math.round((Date.parse(a) - Date.parse(b)) / 86400000); }
-function aktiv(f) { return f.phase !== 'gewonnen' && f.phase !== 'verloren'; }
+function aktiv(f) { return !FINAL.includes(f.phase); }
 function phaseIndex(p) { const i = PHASEN.indexOf(p); return i === -1 ? 0 : i; }
 
 async function api(pfad, opts = {}) {
@@ -116,6 +122,18 @@ function markdown(src) {
   return html;
 }
 
+// Gleiche Regel wie im Server: Quelle (URL) oder ausgefüllter Punkt unter „## Recherche“.
+function hatRechercheText(text) {
+  const t = String(text || '').replace(/<!--[\s\S]*?-->/g, '');
+  if (/https?:\/\//.test(t)) return true;
+  return t.split('\n').some((l) => {
+    const x = l.replace(/^\s*[-*]\s*/, '').trim();
+    if (!x) return false;
+    const i = x.indexOf(':');
+    return i === -1 ? true : x.slice(i + 1).trim() !== '';
+  });
+}
+
 function abschnitte(body) {
   const out = {};
   let name = '_', buf = [];
@@ -130,10 +148,17 @@ function abschnitte(body) {
 // ---------- Kennzahlen ----------
 function renderKpis() {
   const alle = state.liste.map((u) => u.felder);
-  // Verlorene zählen nicht mit: aus dem Frontmatter ist nicht erkennbar, wie weit sie gekommen sind.
-  const kontaktiertPlus = alle.filter((f) => phaseIndex(f.phase) >= 2 && f.phase !== 'verloren').length;
-  const antwortPlus = alle.filter((f) => phaseIndex(f.phase) >= 3 && f.phase !== 'verloren').length;
-  const quote = kontaktiertPlus ? Math.round((antwortPlus / kontaktiertPlus) * 100) : null;
+  // Antwortquote = geantwortet ÷ kontaktiert.
+  // Geantwortet: im_gespraech, angebot, gewonnen + verloren nach einer Antwort (phase_vor_verlust im_gespraech/angebot).
+  // Kontaktiert: kontaktiert + alle oben + verloren nach dem Kontakt (phase_vor_verlust kontaktiert).
+  // Verlorene ohne phase_vor_verlust zählen nicht mit (unbekannt, wie weit sie kamen).
+  const vor = (f) => f.phase_vor_verlust || '';
+  const geantwortet = alle.filter((f) => ['im_gespraech', 'angebot', 'gewonnen'].includes(f.phase)
+    || (f.phase === 'verloren' && ['im_gespraech', 'angebot'].includes(vor(f)))).length;
+  const kontaktiert = geantwortet + alle.filter((f) => f.phase === 'kontaktiert'
+    || (f.phase === 'verloren' && vor(f) === 'kontaktiert')).length;
+  const quote = kontaktiert ? Math.round((geantwortet / kontaktiert) * 100) : null;
+  const ohneAngabe = alle.filter((f) => f.phase === 'verloren' && !vor(f)).length;
   const offenSumme = alle.filter((f) => OFFEN.includes(f.phase)).reduce((s, f) => s + num(f.erwarteter_betrag), 0);
   const gewonnen = alle.filter((f) => f.phase === 'gewonnen');
   const geschlossen = alle.reduce((s, f) => s + num(f.abgeschlossener_betrag), 0);
@@ -143,7 +168,7 @@ function renderKpis() {
     kpi('Unternehmen', alle.length, `${alle.filter(aktiv).length} aktiv`) +
     kpi('Offene Chancen', eur(offenSumme) || '0 €', 'erwartet, Kontaktiert bis Angebot') +
     kpi('Abgeschlossen', eur(geschlossen) || '0 €', `${gewonnen.length} gewonnen`) +
-    kpi('Antwortquote', quote == null ? '–' : `${quote} %`, `${antwortPlus} von ${kontaktiertPlus} kontaktierten`) +
+    kpi('Antwortquote', quote == null ? '–' : `${quote} %`, `${geantwortet} von ${kontaktiert} kontaktierten${ohneAngabe ? ` · ${ohneAngabe} verloren ohne Phase nicht gezählt` : ''}`) +
     kpi('Heute fällig', ueberfaellig, 'heute oder überfällig');
   const c = $('#heute-count');
   c.textContent = ueberfaellig; c.hidden = ueberfaellig === 0;
@@ -171,6 +196,7 @@ function cardHtml(u) {
     <div class="meta">
       ${fit ? `<span class="fit" title="Fit ${fit}/5">${[1, 2, 3, 4, 5].map((i) => `<i class="${i <= fit ? 'on' : ''}"></i>`).join('')}</span>` : ''}
       ${f.paket ? `<span class="badge ${esc(f.paket)}">${esc(f.paket)}</span>` : ''}
+      ${u.recherchiert ? '<span class="badge research" title="Recherche mit Quellen gespeichert">recherchiert</span>' : ''}
       ${u.fehlerhaft ? '<span class="badge late">Frontmatter fehlt</span>' : ''}
       <span class="euro">${eur(betrag)}</span>
     </div>
@@ -178,17 +204,35 @@ function cardHtml(u) {
   </button>`;
 }
 
+function spalte(p) {
+  const items = state.liste.filter((u) => u.felder.phase === p && treffer(u));
+  const summe = items.reduce((s, u) => s + num(p === 'gewonnen' ? u.felder.abgeschlossener_betrag : u.felder.erwarteter_betrag), 0);
+  return `<div class="column" data-phase="${p}">
+    <header><h2>${PHASE_LABEL[p]}</h2><span class="n">${items.length}</span></header>
+    ${summe ? `<div class="sum">${eur(summe)}</div>` : ''}
+    <div class="cards">${items.length ? items.map(cardHtml).join('') : '<div class="empty-col">–</div>'}</div>
+  </div>`;
+}
+
 function renderPipeline() {
   const el = $('#view-pipeline');
-  el.innerHTML = PHASEN.map((p) => {
-    const items = state.liste.filter((u) => (u.felder.phase || 'identifiziert') === p && treffer(u));
-    const summe = items.reduce((s, u) => s + num(p === 'gewonnen' ? u.felder.abgeschlossener_betrag : u.felder.erwarteter_betrag), 0);
-    return `<div class="column" data-phase="${p}">
-      <header><h2>${PHASE_LABEL[p]}</h2><span class="n">${items.length}</span></header>
-      ${summe ? `<div class="sum">${eur(summe)}</div>` : ''}
-      <div class="cards">${items.length ? items.map(cardHtml).join('') : '<div class="empty-col">–</div>'}</div>
-    </div>`;
-  }).join('');
+  const zahl = (p) => state.liste.filter((u) => u.felder.phase === p && treffer(u)).length;
+  const gewonnenSumme = state.liste.filter((u) => u.felder.phase === 'gewonnen' && treffer(u)).reduce((s, u) => s + num(u.felder.abgeschlossener_betrag), 0);
+  el.innerHTML = `
+    <div class="board">${AKTIVE.map(spalte).join('')}</div>
+    <details class="finals" id="finals" ${state.finalsOffen ? 'open' : ''}>
+      <summary>
+        <span class="finals-title">Abgeschlossen</span>
+        <span class="drop-chip won" data-phase="gewonnen" title="Karte hierher ziehen">Gewonnen · ${zahl('gewonnen')}${gewonnenSumme ? ` · ${eur(gewonnenSumme)}` : ''}</span>
+        <span class="drop-chip lost" data-phase="verloren" title="Karte hierher ziehen">Verloren · ${zahl('verloren')}</span>
+        <span class="finals-hint">${state.finalsOffen ? 'zuklappen' : 'aufklappen'}</span>
+      </summary>
+      <div class="board finals-board">${FINAL.map(spalte).join('')}</div>
+    </details>`;
+  $('#finals').addEventListener('toggle', (e) => {
+    state.finalsOffen = e.target.open;
+    e.target.querySelector('.finals-hint').textContent = state.finalsOffen ? 'zuklappen' : 'aufklappen';
+  });
 }
 
 // Drag & Drop zwischen Spalten
@@ -201,16 +245,17 @@ document.addEventListener('dragstart', (e) => {
   e.dataTransfer.effectAllowed = 'move';
   e.dataTransfer.setData('text/plain', dragSlug);
 });
-document.addEventListener('dragend', (e) => { e.target.closest?.('.card')?.classList.remove('dragging'); document.querySelectorAll('.column.drop').forEach((c) => c.classList.remove('drop')); });
+const ZIEL = '.column[data-phase], .drop-chip[data-phase]';
+document.addEventListener('dragend', (e) => { e.target.closest?.('.card')?.classList.remove('dragging'); document.querySelectorAll('.drop').forEach((c) => c.classList.remove('drop')); });
 document.addEventListener('dragover', (e) => {
-  const col = e.target.closest?.('.column');
+  const col = e.target.closest?.(ZIEL);
   if (!col || !dragSlug) return;
   e.preventDefault();
-  document.querySelectorAll('.column.drop').forEach((c) => c !== col && c.classList.remove('drop'));
+  document.querySelectorAll('.drop').forEach((c) => c !== col && c.classList.remove('drop'));
   col.classList.add('drop');
 });
 document.addEventListener('drop', async (e) => {
-  const col = e.target.closest?.('.column');
+  const col = e.target.closest?.(ZIEL);
   if (!col || !dragSlug) return;
   e.preventDefault();
   col.classList.remove('drop');
@@ -220,7 +265,7 @@ document.addEventListener('drop', async (e) => {
 });
 
 async function phaseWechseln(u, neu) {
-  const alt = u.felder.phase || 'identifiziert';
+  const alt = u.felder.phase;
   if (neu === alt) return;
   const felder = { phase: neu };
   if (neu !== 'verloren' && phaseIndex(neu) < phaseIndex(alt) && alt !== 'verloren') {
@@ -283,18 +328,29 @@ function renderListe() {
     ['datum_naechster_schritt', 'Nächster Schritt'], ['aktualisiert_am', 'Aktualisiert'],
   ];
   const { key, dir } = state.sort;
-  const items = state.liste.filter(treffer).slice().sort((a, b) => {
+  const passt = {
+    aktiv: (f) => aktiv(f), abgeschlossen: (f) => !aktiv(f),
+    gewonnen: (f) => f.phase === 'gewonnen', verloren: (f) => f.phase === 'verloren', alle: () => true,
+  }[state.listeFilter];
+  const items = state.liste.filter((u) => treffer(u) && passt(u.felder)).slice().sort((a, b) => {
     let x = a.felder[key] ?? '', y = b.felder[key] ?? '';
     if (key === 'phase') { x = phaseIndex(x); y = phaseIndex(y); }
     else if (['fit', 'erwarteter_betrag', 'abgeschlossener_betrag'].includes(key)) { x = num(x); y = num(y); }
     else { x = String(x).toLowerCase(); y = String(y).toLowerCase(); }
     return (x > y ? 1 : x < y ? -1 : 0) * dir;
   });
-  $('#view-liste').innerHTML = `<table>
+  const zaehle = (k) => state.liste.filter((u) => treffer(u) && ({
+    aktiv: aktiv(u.felder), abgeschlossen: !aktiv(u.felder), gewonnen: u.felder.phase === 'gewonnen',
+    verloren: u.felder.phase === 'verloren', alle: true,
+  })[k]).length;
+  $('#view-liste').innerHTML = `<div class="filterbar" role="group" aria-label="Filter">
+    ${Object.entries(LISTE_FILTER).map(([k, l]) => `<button class="chip" data-filter="${k}" aria-pressed="${state.listeFilter === k}">${l} <span>${zaehle(k)}</span></button>`).join('')}
+  </div>
+  <table>
     <thead><tr>${cols.map(([k, l, c]) => `<th class="${c || ''}" data-sort="${k}">${l}${key === k ? (dir > 0 ? ' ▲' : ' ▼') : ''}</th>`).join('')}</tr></thead>
     <tbody>${items.map((u) => { const f = u.felder; return `<tr data-slug="${esc(u.slug)}">
       <td><strong>${esc(f.name || u.slug)}</strong></td>
-      <td>${esc(PHASE_LABEL[f.phase] || f.phase || '')}</td>
+      <td>${esc(PHASE_LABEL[f.phase] || f.phase || '')}${f.phase === 'verloren' && f.phase_vor_verlust ? ` <span class="muted">(nach ${esc(PHASE_LABEL[f.phase_vor_verlust] || f.phase_vor_verlust)})</span>` : ''}${u.recherchiert ? ' <span class="badge research">recherchiert</span>' : ''}</td>
       <td>${esc(f.fit || '')}</td>
       <td>${f.paket ? `<span class="badge ${esc(f.paket)}">${esc(f.paket)}</span>` : ''}</td>
       <td class="num">${eur(f.erwarteter_betrag)}</td>
@@ -359,7 +415,7 @@ function renderDrawer() {
   $('#drawer-inner').innerHTML = `
     <div class="d-head">
       <div>
-        <h2>${esc(f.name || slug)}</h2>
+        <h2>${esc(f.name || slug)} ${hatRechercheText(s['Recherche']) ? '<span class="badge research">recherchiert</span>' : ''}</h2>
         <div class="d-sub">${esc(f.branche || '')}${f.website ? ` · <a href="${esc(f.website)}" target="_blank" rel="noopener noreferrer">${esc(f.website.replace(/^https?:\/\//, ''))}</a>` : ''}${f.stadt ? ` · ${esc(f.stadt)}` : ''}</div>
         <div class="d-sub" style="font-size:12px">unternehmen/${esc(slug)}.md · aktualisiert ${datumDE(f.aktualisiert_am) || '–'}</div>
       </div>
@@ -376,6 +432,7 @@ function renderDrawer() {
         ${feld('naechster_schritt', 'Nächster Schritt', 'text', { full: false })}
         ${feld('datum_naechster_schritt', 'Datum nächster Schritt', 'date')}
         ${f.phase === 'gewonnen' || f.abgeschlossener_betrag ? feld('abgeschlossener_betrag', 'Abgeschlossener Betrag (€)', 'number') : ''}
+        ${f.phase === 'verloren' ? feld('phase_vor_verlust', 'Verloren nach Phase', 'select', { werte: ['', ...AKTIVE], labels: { '': 'unbekannt', ...PHASE_LABEL } }) : ''}
         ${f.phase === 'verloren' || f.verlustgrund ? feld('verlustgrund', 'Verlustgrund', 'text', { full: !(f.phase === 'gewonnen' || f.abgeschlossener_betrag) }) : ''}
       </div>
       <details style="margin-top:12px" ${f.kontakt_name ? 'open' : ''}>
@@ -418,7 +475,7 @@ function renderDrawer() {
         <input name="was" placeholder="Was ist passiert? (z. B. Kontaktanfrage an HR geschickt)" required aria-label="Was ist passiert">
         <input name="ergebnis" placeholder="Ergebnis (optional)" aria-label="Ergebnis">
         <select name="phase" aria-label="Phase danach">
-          ${PHASEN.map((p) => `<option value="${p}" ${p === (f.phase || 'identifiziert') ? 'selected' : ''}>Phase → ${PHASE_LABEL[p]}</option>`).join('')}
+          ${PHASEN.map((p) => `<option value="${p}" ${p === f.phase ? 'selected' : ''}>Phase → ${PHASE_LABEL[p]}</option>`).join('')}
         </select>
         <button class="ghost" type="submit">Eintragen</button>
       </form>
@@ -438,7 +495,7 @@ function renderDrawer() {
 
   // Vorschlag für Phase nach Kanal: beim ersten Kontakt automatisch „kontaktiert“
   const vf = $('#v-form');
-  if (phaseIndex(f.phase) < 2) vf.phase.value = 'kontaktiert';
+  if (f.phase === 'neu' || !PHASEN.includes(f.phase)) vf.phase.value = 'kontaktiert';
 
   const form = $('#d-form');
   form.addEventListener('input', () => { state.dirty = true; $('#d-save').disabled = false; $('#d-hint').textContent = 'Ungespeicherte Änderungen'; });
@@ -581,6 +638,10 @@ function render() {
 
 async function ladeListe() {
   state.liste = await api('unternehmen');
+  for (const u of state.liste) {
+    const p = u.felder.phase || 'neu';
+    u.felder.phase = ALTE_PHASEN[p] || (PHASEN.includes(p) ? p : 'neu');
+  }
   render();
 }
 
@@ -601,6 +662,8 @@ document.addEventListener('click', (e) => {
     if (d) kopiere(d.text.join('\n').trim(), 'Entwurf kopiert');
     return;
   }
+  const chip = e.target.closest('[data-filter]');
+  if (chip) { state.listeFilter = chip.dataset.filter; renderListe(); return; }
   const th = e.target.closest('th[data-sort]');
   if (th) {
     const k = th.dataset.sort;
