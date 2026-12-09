@@ -23,7 +23,8 @@ Dann im Browser **http://localhost:4173** öffnen. (Alternativ `node app/server.
 - **Heute:** fällige und überfällige Follow-ups, Unternehmen ohne nächsten Schritt, die nächsten 7 Tage.
 - **Liste:** sortierbare Tabelle mit Filter (Aktiv, Abgeschlossen, Gewonnen, Verloren, Alle).
 - **Detailansicht:** Phase, Paket, Beträge, nächster Schritt und Kontakt bearbeiten; Verlauf eintragen; Entwürfe mit einem Klick kopieren.
-- **Mit Claude Code:** Die Buttons kopieren fertige Befehle (`/entwurf …`, `/neues-unternehmen …`) zum Einfügen in Claude Code. Sobald Claude eine Datei ändert, aktualisiert sich die Seite von selbst.
+- **Recherche und Entwürfe per Knopfdruck:** „+ Unternehmen“ → Name eingeben → **Recherche starten**. In der Detailansicht schreiben die Buttons **Entwurf: LinkedIn / E-Mail / Follow-up / One-Pager** den Entwurf direkt in die Datei. Unten rechts siehst du den Fortschritt; das Ergebnis erscheint automatisch. Dafür startet der Server die lokal installierte Claude-Code-CLI (`claude -p`) mit deinem Abo – kein API-Schlüssel nötig. Claude darf dabei nur im Web recherchieren, Projektdateien lesen und in `unternehmen/` schreiben (kein Terminal). Voraussetzung: Im Codespace bzw. Terminal einmal `claude` starten und anmelden. Aufträge laufen nacheinander und verbrauchen dein normales Claude-Kontingent.
+- **Befehle kopieren:** Die schwarzen Buttons kopieren fertige Befehle (`/eintragen …` usw.) zum Einfügen in Claude Code. Sobald Claude eine Datei ändert, aktualisiert sich die Seite von selbst.
 
 Recherche und Anschreiben macht weiterhin Claude Code; das Frontend ist zum Überblicken und schnellen Pflegen da. Der Server ist nur auf deinem eigenen Rechner erreichbar (localhost).
 

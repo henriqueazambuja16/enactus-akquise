@@ -8,6 +8,7 @@
 const http = require('http');
 const fs = require('fs');
 const path = require('path');
+const { erstelle: erstelleAuftraege } = require('./auftraege');
 
 const ROOT = path.resolve(__dirname, '..');
 const DIR = path.join(ROOT, 'unternehmen');
@@ -292,6 +293,13 @@ try {
 }
 setInterval(() => { for (const res of clients) res.write(': ping\n\n'); }, 25000).unref();
 
+// Claude-Code-Aufträge (Recherche/Entwurf aus dem Frontend)
+const auftraege = erstelleAuftraege({
+  root: ROOT,
+  dir: DIR,
+  onUpdate: () => { for (const res of clients) res.write('data: auftrag\n\n'); },
+});
+
 // ---------- HTTP ----------
 
 const TYPEN = { '.html': 'text/html; charset=utf-8', '.js': 'text/javascript; charset=utf-8', '.css': 'text/css; charset=utf-8', '.svg': 'image/svg+xml' };
@@ -351,7 +359,16 @@ const server = http.createServer(async (req, res) => {
         return;
       }
       if (teile[1] === 'meta' && req.method === 'GET') {
-        return json(res, 200, { heute: heute(), phasen: PHASEN, editierbar: [...EDITIERBAR] });
+        return json(res, 200, { heute: heute(), phasen: PHASEN, editierbar: [...EDITIERBAR], claude: auftraege.verfuegbar() });
+      }
+      if (teile[1] === 'auftraege' && teile.length === 2 && req.method === 'GET') {
+        return json(res, 200, auftraege.liste());
+      }
+      if (teile[1] === 'auftraege' && teile.length === 2 && req.method === 'POST') {
+        const b = await leseBody(req);
+        if (b.art === 'recherche') return json(res, 202, auftraege.recherche(b.name));
+        if (b.art === 'entwurf') return json(res, 202, auftraege.entwurf(b.slug, b.kanal, b.paket));
+        return json(res, 400, { fehler: 'Unbekannte Auftragsart' });
       }
       if (teile[1] === 'unternehmen' && teile.length === 2 && req.method === 'GET') {
         return json(res, 200, liste());

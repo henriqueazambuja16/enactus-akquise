@@ -26,6 +26,9 @@ const state = {
   sort: { key: 'name', dir: 1 },
   listeFilter: 'aktiv',
   finalsOffen: false, // Bereich „Abgeschlossen“ im Board aufgeklappt
+  claude: false,      // Claude Code auf diesem Rechner/Codespace verfügbar
+  auftraege: [],      // laufende/fertige Claude-Aufträge
+  ausgeblendet: new Set(),
 };
 
 // ---------- Hilfen ----------
@@ -458,12 +461,16 @@ function renderDrawer() {
 
     <div class="d-section">
       <h3>Mit Claude Code</h3>
+      ${state.claude ? `<div class="cmds">
+        ${[['linkedin', 'LinkedIn'], ['email', 'E-Mail'], ['followup', 'Follow-up'], ['onepager', 'One-Pager']].map(([k, l]) => `<button class="primary small" data-entwurf="${k}">Entwurf: ${l}</button>`).join('')}
+      </div>
+      <p style="color:var(--muted);font-size:12px;margin:6px 0 8px">Claude schreibt den Entwurf${f.paket && f.paket !== 'nicht-finanziell' ? ` (Paket ${esc(f.paket)})` : ''} direkt in diese Datei – er erscheint unten unter „Entwürfe“.</p>` : ''}
       <div class="cmds">
-        ${['linkedin', 'email', 'followup', 'onepager'].map((k) => `<button class="cmd" data-copy="/entwurf ${esc(slug)} ${k}${f.paket && f.paket !== 'nicht-finanziell' ? ' ' + esc(f.paket) : ''}">/entwurf … ${k}</button>`).join('')}
+        ${state.claude ? '' : ['linkedin', 'email', 'followup', 'onepager'].map((k) => `<button class="cmd" data-copy="/entwurf ${esc(slug)} ${k}${f.paket && f.paket !== 'nicht-finanziell' ? ' ' + esc(f.paket) : ''}">/entwurf … ${k}</button>`).join('')}
         <button class="cmd" data-copy="/eintragen ${esc(slug)} ">/eintragen …</button>
         <button class="cmd" data-copy="/neues-unternehmen ${esc(f.name || slug)}">Recherche erneuern</button>
       </div>
-      <p style="color:var(--muted);font-size:12px;margin:6px 0 0">Klick kopiert den Befehl – in Claude Code einfügen. Die Seite aktualisiert sich automatisch, wenn Claude die Datei ändert.</p>
+      <p style="color:var(--muted);font-size:12px;margin:6px 0 0">Schwarze Buttons kopieren einen Befehl für Claude Code. Die Seite aktualisiert sich automatisch, wenn Claude die Datei ändert.</p>
     </div>
 
     <div class="d-section">
@@ -614,23 +621,84 @@ function eingabe(titel, text, wert = '', typ = 'text') {
 function neuesUnternehmen() {
   const d = $('#dialog');
   d.innerHTML = `<h3>Neues Unternehmen</h3>
-    <p>Die Recherche macht Claude Code (mit Quellen, nichts erfunden). Name oder Website eingeben, Befehl kopieren und in Claude Code einfügen – das Unternehmen erscheint hier automatisch.</p>
-    <input id="neu-name" placeholder="z. B. Commerzbank oder commerzbank.de">
-    <div class="cmdbox"><code id="neu-cmd">/neues-unternehmen …</code><button class="cmd" id="neu-copy">Kopieren</button></div>
-    <div class="btns"><button class="ghost" id="neu-close">Schließen</button></div>`;
+    <p>${state.claude
+      ? 'Claude Code recherchiert das Unternehmen im Web (mit Quellen, nichts erfunden) und legt die Datei an. Das dauert meist 1–3 Minuten; du kannst währenddessen weiterarbeiten.'
+      : 'Claude Code ist hier nicht verfügbar. Befehl kopieren und in Claude Code einfügen – das Unternehmen erscheint hier automatisch.'}</p>
+    <input id="neu-name" placeholder="z. B. Commerzbank oder commerzbank.de" maxlength="120">
+    ${state.claude ? '' : '<div class="cmdbox"><code id="neu-cmd">/neues-unternehmen …</code></div>'}
+    <div class="btns">
+      <button class="ghost" id="neu-close">Abbrechen</button>
+      ${state.claude ? '<button class="ghost" id="neu-copy">Befehl kopieren</button><button class="primary" id="neu-start">Recherche starten</button>' : '<button class="primary" id="neu-copy">Befehl kopieren</button>'}
+    </div>`;
   const inp = d.querySelector('#neu-name');
-  const cmd = () => `/neues-unternehmen ${inp.value.trim()}`;
-  inp.addEventListener('input', () => { d.querySelector('#neu-cmd').textContent = inp.value.trim() ? cmd() : '/neues-unternehmen …'; });
-  d.querySelector('#neu-copy').addEventListener('click', () => { if (inp.value.trim()) { kopiere(cmd()); d.close(); } else inp.focus(); });
-  inp.addEventListener('keydown', (e) => { if (e.key === 'Enter' && inp.value.trim()) { kopiere(cmd()); d.close(); } });
+  const name = () => inp.value.trim();
+  const cmd = () => `/neues-unternehmen ${name()}`;
+  inp.addEventListener('input', () => { const c = d.querySelector('#neu-cmd'); if (c) c.textContent = name() ? cmd() : '/neues-unternehmen …'; });
+  const kopieren = () => { if (name()) { kopiere(cmd()); d.close(); } else inp.focus(); };
+  const starten = async () => {
+    if (!name()) { inp.focus(); return; }
+    const ok = await auftragStarten({ art: 'recherche', name: name() });
+    if (ok) d.close();
+  };
+  d.querySelector('#neu-copy').addEventListener('click', kopieren);
+  d.querySelector('#neu-start')?.addEventListener('click', starten);
+  inp.addEventListener('keydown', (e) => { if (e.key === 'Enter') { e.preventDefault(); state.claude ? starten() : kopieren(); } });
   d.querySelector('#neu-close').addEventListener('click', () => d.close());
   d.onclose = null;
   d.showModal();
+  inp.focus();
 }
+
+// ---------- Claude-Aufträge ----------
+async function auftragStarten(body) {
+  try {
+    await api('auftraege', { method: 'POST', body });
+    toast(body.art === 'recherche' ? 'Recherche gestartet – Fortschritt unten rechts' : 'Entwurf wird geschrieben – Fortschritt unten rechts');
+    await ladeAuftraege();
+    return true;
+  } catch (err) {
+    toast(err.message, true);
+    return false;
+  }
+}
+
+async function ladeAuftraege() {
+  try { state.auftraege = await api('auftraege'); } catch { return; }
+  renderAuftraege();
+}
+
+function dauer(a) {
+  if (!a.start) return '';
+  const sek = Math.round(((a.ende || Date.now()) - a.start) / 1000);
+  return sek < 60 ? `${sek} s` : `${Math.floor(sek / 60)} min ${sek % 60} s`;
+}
+
+function renderAuftraege() {
+  const el = $('#auftraege');
+  const sichtbar = state.auftraege.filter((a) => !state.ausgeblendet.has(a.id)).slice(0, 4);
+  el.hidden = !sichtbar.length;
+  el.innerHTML = sichtbar.map((a) => {
+    const icon = a.status === 'laeuft' ? '<span class="spinner" aria-hidden="true"></span>'
+      : a.status === 'wartet' ? '⏳' : a.status === 'fertig' ? '✓' : '⚠';
+    const statusText = { laeuft: `läuft · ${dauer(a)}`, wartet: 'wartet', fertig: `fertig · ${dauer(a)}`, fehler: 'Fehler' }[a.status];
+    const letzter = a.schritte[a.schritte.length - 1];
+    const links = (a.slugs || []).map((sl) => `<button class="ghost small" data-oeffne="${esc(sl)}">${esc(state.liste.find((u) => u.slug === sl)?.felder.name || sl)} öffnen</button>`).join('');
+    return `<div class="job ${a.status}">
+      <div class="job-head">${icon}<strong>${esc(a.titel)}</strong><span class="job-status">${statusText}</span>
+        ${a.status === 'fertig' || a.status === 'fehler' ? `<button class="job-x" data-ausblenden="${a.id}" aria-label="Ausblenden">✕</button>` : ''}</div>
+      ${a.status === 'laeuft' && letzter ? `<div class="job-step">${esc(letzter)} <span class="muted">(${a.schritte.length} Schritte)</span></div>` : ''}
+      ${a.status === 'fehler' ? `<div class="job-err">${esc(a.fehler)}</div>` : ''}
+      ${a.status === 'fertig' && a.ergebnis ? `<details class="job-res"><summary>Antwort von Claude</summary><div class="md">${markdown(a.ergebnis)}</div></details>` : ''}
+      ${links ? `<div class="job-links">${links}</div>` : ''}
+    </div>`;
+  }).join('');
+}
+setInterval(() => { if (state.auftraege.some((a) => a.status === 'laeuft')) renderAuftraege(); }, 1000);
 
 // ---------- Laden & Rendern ----------
 function render() {
   renderKpis();
+  renderAuftraege(); // Namen in den „öffnen“-Buttons aktuell halten
   if (state.view === 'pipeline') renderPipeline();
   if (state.view === 'heute') renderHeute();
   if (state.view === 'liste') renderListe();
@@ -654,6 +722,16 @@ function zeige(view) {
 
 // ---------- Ereignisse ----------
 document.addEventListener('click', (e) => {
+  const ent = e.target.closest('[data-entwurf]');
+  if (ent && state.offen) {
+    const p = state.offen.felder.paket;
+    auftragStarten({ art: 'entwurf', slug: state.offen.slug, kanal: ent.dataset.entwurf, paket: p && p !== 'nicht-finanziell' ? p : '' });
+    return;
+  }
+  const oe = e.target.closest('[data-oeffne]');
+  if (oe) { oeffne(oe.dataset.oeffne); return; }
+  const aus = e.target.closest('[data-ausblenden]');
+  if (aus) { state.ausgeblendet.add(Number(aus.dataset.ausblenden)); renderAuftraege(); return; }
   const copy = e.target.closest('[data-copy]');
   if (copy) { kopiere(copy.dataset.copy); return; }
   const cd = e.target.closest('[data-copy-draft]');
@@ -684,7 +762,8 @@ window.addEventListener('beforeunload', (e) => { if (state.dirty) e.preventDefau
 // Live-Updates: Dateien in unternehmen/ geändert (z. B. durch Claude Code)
 function verbindeLive() {
   const es = new EventSource('/api/events');
-  es.onmessage = async () => {
+  es.onmessage = async (ev) => {
+    if (ev.data === 'auftrag') { ladeAuftraege(); return; }
     await ladeListe().catch(() => {});
     if (!state.offen) return;
     const u = state.liste.find((x) => x.slug === state.offen.slug);
@@ -697,7 +776,9 @@ function verbindeLive() {
   try {
     const meta = await api('meta');
     state.heute = meta.heute;
+    state.claude = Boolean(meta.claude);
     await ladeListe();
+    await ladeAuftraege();
     verbindeLive();
     const slug = decodeURIComponent(location.hash.slice(1));
     if (slug) oeffne(slug);
