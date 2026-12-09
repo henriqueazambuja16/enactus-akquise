@@ -2,7 +2,7 @@
 name: EY (Ernst & Young) Deutschland
 website: https://www.ey.com/de_de
 branche: Wirtschaftsprüfung, Steuer- und Unternehmensberatung
-groesse: >1000          # <50 | 50-250 | 250-1000 | >1000
+groesse: ">1000"        # <50 | 50-250 | 250-1000 | >1000
 stadt: Frankfurt am Main
 csr_programm: true
 stellt_studierende_ein: true

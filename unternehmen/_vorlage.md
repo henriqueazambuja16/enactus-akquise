@@ -2,7 +2,7 @@
 name: 
 website: 
 branche: 
-groesse:                # <50 | 50-250 | 250-1000 | >1000
+groesse:                # "<50" | 50-250 | 250-1000 | ">1000" (mit Anführungszeichen)
 stadt: Frankfurt am Main
 csr_programm:           # true | false | unbekannt
 stellt_studierende_ein: # true | false | unbekannt

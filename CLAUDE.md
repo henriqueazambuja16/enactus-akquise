@@ -26,6 +26,7 @@ Dieser Ordner ist Henriques Werkzeug für die Sponsoring-Akquise von Enactus Fra
 - Dateiname (Slug): Name in Kleinbuchstaben, ohne Umlaute/Akzente (ä→ae, ö→oe, ü→ue, ß→ss), mit Bindestrichen (`deutsche-boerse.md`).
 - Das YAML-Frontmatter ist die verbindliche Quelle für Phase, Daten und Beträge. Behalte genau die Felder aus `_vorlage.md` bei, denn sie werden in der Team-Version zu Datenbankspalten.
 - Datumsangaben immer als `JJJJ-MM-TT`. Beträge in Euro, nur Zahlen.
+- Werte, die mit `>`, `<`, `*`, `&`, `!`, `|`, `#` oder Anführungszeichen beginnen oder `: ` enthalten, in doppelte Anführungszeichen setzen (z. B. `groesse: ">1000"`), sonst ist das YAML ungültig.
 - Phasen: vier aktive, in dieser Reihenfolge – `neu` (identifiziert, ggf. schon recherchiert), `kontaktiert` (erste Ansprache raus, noch keine Antwort), `im_gespraech` (Antwort erhalten, Call oder Treffen), `angebot` (Angebot/Paket geschickt) – und zwei Endphasen: `gewonnen`, `verloren`.
 - Ob ein Unternehmen recherchiert ist, ist keine Phase: Es ergibt sich aus dem Abschnitt `## Recherche` (mit Quellen).
 - Beim Wechsel nach `verloren` immer `phase_vor_verlust` auf die Phase davor setzen (`neu`, `kontaktiert`, `im_gespraech` oder `angebot`); sie wird für die Antwortquote gebraucht. Wird ein Unternehmen aus `verloren` zurückgeholt, `phase_vor_verlust` leeren.
